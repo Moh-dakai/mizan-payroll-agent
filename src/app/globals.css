@@ -1,0 +1,276 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0e1f1a;
+  --color-emerald: #0e5c46;
+  --color-emerald-deep: #0a3f31;
+  --color-cream: #f5f0e4;
+  --color-paper: #fffcf5;
+  --color-line: #e3dac6;
+  --color-gold: #b98a2e;
+  --color-gold-soft: #f3e7cb;
+  --color-rust: #a8502e;
+  --color-rust-soft: #f8e9e1;
+  --color-mint: #e4f0ea;
+  --color-muted: #5f6f68;
+
+  --font-sans: var(--font-manrope);
+  --font-display: var(--font-fraunces);
+  --font-arabic: var(--font-kufi);
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+html {
+  background: var(--color-cream);
+}
+
+body {
+  min-height: 100%;
+  color: var(--color-ink);
+  background-color: var(--color-cream);
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, rgba(185, 138, 46, 0.1), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(14, 92, 70, 0.08), transparent 55%);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01" on, "cv11" on;
+}
+
+::selection {
+  background: var(--color-gold-soft);
+  color: var(--color-ink);
+}
+
+.card {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  box-shadow:
+    0 1px 0 rgba(14, 31, 26, 0.03),
+    0 22px 44px -34px rgba(14, 31, 26, 0.4);
+}
+
+.card-flat {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-emerald);
+  color: #fffdf6;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.btn-primary:hover {
+  background: var(--color-emerald-deep);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-gold);
+  color: #2a1d06;
+  padding: 0.6rem 1.1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  transition:
+    filter 0.18s ease,
+    transform 0.18s ease;
+}
+.btn-gold:hover {
+  filter: brightness(1.05);
+}
+.btn-gold:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+  padding: 0.55rem 1rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid var(--color-line);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+.btn-ghost:hover {
+  background: rgba(14, 92, 70, 0.06);
+  border-color: rgba(14, 92, 70, 0.35);
+}
+.btn-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgba(255, 252, 245, 0.8);
+  color: var(--color-muted);
+  padding: 0.2rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.chip-gold {
+  background: var(--color-gold-soft);
+  border-color: #e6d3a3;
+  color: #6b4d12;
+}
+.chip-rust {
+  background: var(--color-rust-soft);
+  border-color: #ecd0c2;
+  color: var(--color-rust);
+}
+.chip-mint {
+  background: var(--color-mint);
+  border-color: #c8e0d5;
+  color: var(--color-emerald-deep);
+}
+.chip-ink {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #f4efe3;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--color-muted);
+}
+
+.display {
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+.label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-muted);
+}
+
+.input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--color-line);
+  background: #fffdf8;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.input::placeholder {
+  color: #9aa79f;
+}
+.input:focus {
+  border-color: var(--color-emerald);
+  box-shadow: 0 0 0 3px rgba(14, 92, 70, 0.12);
+}
+.input-error {
+  border-color: var(--color-rust);
+}
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.placeholder-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--color-mint);
+  color: var(--color-emerald-deep);
+  border: 1px solid #cfe4da;
+  padding: 0.05rem 0.4rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.68rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.fade-up {
+  animation: fadeUp 0.45s ease both;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 999px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-emerald);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-up {
+    animation: none;
+  }
+}
