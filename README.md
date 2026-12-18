@@ -6,6 +6,12 @@
 > bank/payroll partners — none of which were available in this build environment, so the live path
 > has **not** been exercised. No real money moves.
 
+## Live Deployment
+
+- **Live App (Vercel):** https://mizan-payroll-agent.vercel.app
+- **Public Traction Dashboard:** https://mizan-payroll-agent.vercel.app/dashboard
+- **Public APIs:** https://mizan-payroll-agent.vercel.app/api/traction · https://mizan-payroll-agent.vercel.app/api/health
+
 Mizan is a payroll and HR agent for **Nakhla Foods Trading LLC**, a fictional Dubai SME with 8
 employees. The founder talks to an AI agent that validates, computes and executes payroll without
 the AI ever seeing employee IBANs, Emirates IDs, salaries, visa expiry dates, contract end dates

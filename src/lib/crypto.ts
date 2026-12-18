@@ -1,9 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { getDataDir } from "./data-dir";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const KEY_FILE = path.join(DATA_DIR, "vault.key");
+const KEY_FILE = path.join(getDataDir(), "vault.key");
 
 let cachedKey: Buffer | null = null;
 
@@ -37,7 +37,7 @@ export async function getVaultKey(): Promise<Buffer> {
     return existing;
   }
 
-  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.mkdir(path.dirname(KEY_FILE), { recursive: true });
   const generated = randomBytes(32);
   await fs.writeFile(KEY_FILE, generated.toString("base64") + "\n", {
     mode: 0o600,

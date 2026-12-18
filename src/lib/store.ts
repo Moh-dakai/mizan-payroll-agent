@@ -1,10 +1,11 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getVaultKey } from "./crypto";
+import { getDataDir } from "./data-dir";
 import { seedDb } from "./seed";
 import type { Db } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR = getDataDir();
 const DB_FILE = path.join(DATA_DIR, "mizan.json");
 
 let writeChain: Promise<void> = Promise.resolve();
