@@ -15,12 +15,12 @@ export async function buildAppState(db: Db): Promise<AppState> {
 
   return {
     org: db.org,
-    orgDid: db.orgDid,
-    agentDid: db.agentDid,
+    orgDid: modeInfo.orgDid || db.orgDid,
+    agentDid: modeInfo.agentDid || db.agentDid,
     mode: modeInfo.mode,
     modeLabel:
       modeInfo.mode === "live"
-        ? "Live T3 · metered credits"
+        ? `Live T3 (${modeInfo.env}) · metered credits`
         : "Mock enclave · simulated credits",
     employees,
     payrollRuns: db.payrollRuns,

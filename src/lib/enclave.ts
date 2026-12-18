@@ -2,6 +2,13 @@ import { open, seal } from "./crypto";
 import { aed, monthLabelFromOffset } from "./format";
 import { didFor, placeholdersFor, ref } from "./ids";
 import { PRIVATE_MAP } from "./config";
+import {
+  getT3Mode,
+  t3AggregateBatch,
+  t3StoreEmployeeRecord,
+  t3ValidateBatch,
+  type T3BatchProjection,
+} from "./t3-live";
 import type {
   AuditActor,
   AuditEvent,
@@ -164,6 +171,7 @@ export async function createEmployee(
   db: Db,
   input: NewEmployeeInput,
   at?: Date,
+  opts?: { skipLiveT3?: boolean },
 ): Promise<{ ok: boolean; employee?: EmployeePublic; errors?: Record<string, string> }> {
   const validation = validateNewEmployee(input);
   const errors: Record<string, string> = { ...validation.errors };
@@ -213,17 +221,29 @@ export async function createEmployee(
     sealed: await seal(fields),
     createdAt: timestamp,
   };
+
+  const mode = getT3Mode();
+  let mapHost = PRIVATE_MAP;
+  let detail =
+    "Sealed employee record written to the private KV map; only directory metadata returned.";
+
+  if (mode.mode === "live" && !opts?.skipLiveT3) {
+    const t3Res = await t3StoreEmployeeRecord(code, record.sealed);
+    mapHost = mode.mapName ?? PRIVATE_MAP;
+    detail = `Sealed employee record written to live T3 private KV map (${mapHost}) via ${t3Res.contractName}; only directory metadata returned.`;
+  }
+
   db.employees.push(record);
 
   pushAudit(db, {
     actor: "Enclave",
     action: "employee.onboard",
     target: code,
-    host: PRIVATE_MAP,
+    host: mapHost,
     placeholders: placeholdersFor(code),
     outcome: "ok",
     credits: 8,
-    detail: "Sealed employee record written to the private KV map; only directory metadata returned.",
+    detail,
     ts: timestamp,
   });
 
@@ -264,6 +284,7 @@ export async function computePayroll(
   db: Db,
   opts: PayrollPeriodInput = {},
   at?: Date,
+  execOpts?: { skipLiveT3?: boolean },
 ): Promise<{
   ok: boolean;
   run?: PayrollRun;
@@ -343,20 +364,50 @@ export async function computePayroll(
   }
 
   const headcount = computed.length;
-  const grossFils = computed.reduce((s, c) => s + c.gross, 0);
-  const deductionsFils = computed.reduce((s, c) => s + c.fields.deductionsFils, 0);
-  const netFils = computed.reduce((s, c) => s + c.net, 0);
-  const bankFeeFils = headcount * 200;
+  let grossFils = computed.reduce((s, c) => s + c.gross, 0);
+  let deductionsFils = computed.reduce((s, c) => s + c.fields.deductionsFils, 0);
+  let netFils = computed.reduce((s, c) => s + c.net, 0);
+  let bankFeeFils = headcount * 200;
+  let employerCostFils = grossFils + bankFeeFils;
+  let contractHost = PAYROLL_CONTRACT;
+
+  const mode = getT3Mode();
+  if (mode.mode === "live" && !execOpts?.skipLiveT3) {
+    const projections: T3BatchProjection[] = computed.map((c) => ({
+      code: c.record.code,
+      basic_fils: c.fields.basicFils,
+      housing_fils: c.fields.housingFils,
+      allowances_fils: c.fields.allowancesFils,
+      deductions_fils: c.fields.deductionsFils,
+      visa_expiring: daysUntil(c.fields.visaExpiry, refDate) <= 30,
+      visa_expired: daysUntil(c.fields.visaExpiry, refDate) < 0,
+      iban_valid: IBAN_RE.test(c.fields.iban),
+    }));
+    const t3Validation = await t3ValidateBatch(projections);
+    if (!t3Validation.ok) {
+      return {
+        ok: false,
+        issues: [{ code: "BATCH", kind: "blocking", message: "TEE contract blocked batch validation" }],
+      };
+    }
+    const t3Agg = await t3AggregateBatch(projections);
+    grossFils = t3Agg.gross_fils;
+    deductionsFils = t3Agg.deductions_fils;
+    netFils = t3Agg.net_fils;
+    bankFeeFils = t3Agg.bank_fee_fils;
+    employerCostFils = t3Agg.employer_cost_fils;
+    contractHost = mode.contractName ?? PAYROLL_CONTRACT;
+  }
 
   pushAudit(db, {
     actor: "Enclave",
     action: "payroll.validate",
     target: period.runId,
-    host: PAYROLL_CONTRACT,
+    host: contractHost,
     placeholders: ["{{batch.iban}}", "{{batch.emirates_id}}", "{{batch.visa}}", "{{batch.salary}}"],
     outcome: warnings.length > 0 ? "warning" : "ok",
     credits: 4,
-    detail: `Validated ${headcount} sealed records inside the enclave: 0 blocking issues, ${warnings.length} warning(s).`,
+    detail: `Validated ${headcount} sealed records inside the ${mode.mode === "live" && !execOpts?.skipLiveT3 ? "live T3 TEE" : "enclave"}: 0 blocking issues, ${warnings.length} warning(s).`,
     ts: timestamp,
   });
 
@@ -364,11 +415,11 @@ export async function computePayroll(
     actor: "Enclave",
     action: "contract.invoke",
     target: "payroll_batch.computeBatch",
-    host: PAYROLL_CONTRACT,
+    host: contractHost,
     placeholders: ["{{batch.iban}}", "{{batch.salary}}", "{{batch.net}}", "{{batch.gross}}"],
     outcome: "ok",
     credits: 6,
-    detail: "Computed sealed payroll batch; returned aggregate totals and placeholders only.",
+    detail: `Computed sealed payroll batch${mode.mode === "live" && !execOpts?.skipLiveT3 ? " via T3 WASM contract" : ""}; returned aggregate totals and placeholders only.`,
     ts: timestamp,
   });
 
@@ -399,7 +450,7 @@ export async function computePayroll(
       grossFils,
       deductionsFils,
       netFils,
-      employerCostFils: grossFils + bankFeeFils,
+      employerCostFils,
       bankFeeFils,
     },
     wpsRef: null,

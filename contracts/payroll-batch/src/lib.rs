@@ -1,228 +1,91 @@
-//! Mizan payroll batch — reference skeleton for a Terminal 3 TEE contract.
-//!
-//! NOT COMPILED OR TESTED in the Mizan build environment (no Rust toolchain).
-//! Adapt the imports and host calls to the exact WIT files vendored from
-//! `github.com/Terminal-3/agent-vault-starter` before building for wasm32-wasip2.
+//! Mizan payroll batch — Terminal 3 TEE contract (`wasm32-wasip2`).
 //!
 //! Security posture:
-//! - The contract only receives sealed records (already AES-256-GCM encrypted)
-//!   for storage, and returns booleans, counts and aggregate totals.
-//! - Nothing sensitive is logged: only action names, map tails and counts.
-//! - Private map names follow the T3 convention `z:<tenant-id>:<tail>`.
+//! - Only AES-256-GCM sealed employee blobs are stored in `z:<tid>:employees`.
+//! - Validation and aggregation return booleans, counts, and aggregate totals only.
+//! - Nothing sensitive is logged: only operation names and counts.
 
-wit_bindgen::generate!({
-    path: "wit",
-    world: "payroll-batch",
-});
+extern crate alloc;
 
-use exports::mizan::payroll_batch::contracts::{GenericInput, Guest};
-use serde::{Deserialize, Serialize};
+pub mod logic {
+    use serde::{Deserialize, Serialize};
 
-// These host modules are what the illustrative WIT world imports. Replace with
-// the actual generated module paths from the vendored agent-vault-starter WIT.
-use host::interfaces::{kv_store, logging};
-use host::tenant::tenant_context;
-
-const MAP_TAIL: &str = "employees";
-const SCOPE_STORE: &str = "employee.onboard";
-const SCOPE_FORGET: &str = "employee.forget";
-const SCOPE_AGGREGATE: &str = "payroll.compute";
-const SCOPE_VALIDATE: &str = "payroll.validate";
-
-// ---------------------------------------------------------------------------
-// Host adapters (replace with the exact functions exported by vendored WIT).
-// ---------------------------------------------------------------------------
-
-fn calling_user_did() -> String {
-    tenant_context::calling_user_did()
-}
-
-fn is_delegated(scope: &str) -> bool {
-    tenant_context::is_delegated(scope)
-}
-
-fn tenant_id() -> String {
-    tenant_context::tenant_id()
-}
-
-/// T3 private KV map name: `z:<tenant-id>:<tail>`.
-fn map_name(tid: &str, tail: &str) -> String {
-    let tid = tid.strip_prefix("did:t3n:").unwrap_or(tid);
-    format!("z:{}:{}", tid, tail)
-}
-
-fn log_event(actor_action: &str, count: usize) {
-    // Never pass payloads, names, IBANs, salaries or IDs to the logger.
-    logging::info(&format!("mizan.payroll_batch {} count={}", actor_action, count));
-}
-
-/// Self-only guard: the caller must be authenticated and hold the delegation
-/// scope for this operation (the founder DID grants it to the agent DID, and
-/// can revoke it). The map is always rooted at the caller's own tenant.
-fn authorize(scope: &str) -> Result<String, String> {
-    let caller = calling_user_did();
-    if caller.is_empty() {
-        return Err("unauthenticated caller".into());
-    }
-    if !is_delegated(scope) {
-        return Err(format!("delegation scope {} is not granted or was revoked", scope));
-    }
-    let tid = tenant_id();
-    if tid.is_empty() {
-        return Err("missing tenant context".into());
-    }
-    Ok(tid)
-}
-
-// ---------------------------------------------------------------------------
-// Payload shapes
-// ---------------------------------------------------------------------------
-
-#[derive(Deserialize)]
-struct BankEmployee {
-    code: String,
-    /// Opaque sealed blob produced by the enclave/vault (never plaintext here).
-    sealed: String,
-}
-
-#[derive(Deserialize)]
-struct StoreRequest {
-    employee: BankEmployee,
-}
-
-#[derive(Deserialize)]
-struct ForgetRequest {
-    code: String,
-}
-
-/// Enclave-internal projection used for aggregate/validation. These values are
-/// never returned individually and never logged.
-#[derive(Deserialize)]
-struct SealedProjection {
-    code: String,
-    basic_fils: u64,
-    housing_fils: u64,
-    allowances_fils: u64,
-    deductions_fils: u64,
-    #[serde(default)]
-    visa_expiring: bool,
-    #[serde(default)]
-    visa_expired: bool,
-    #[serde(default = "default_true")]
-    iban_valid: bool,
-}
-
-fn default_true() -> bool {
-    true
-}
-
-#[derive(Deserialize)]
-struct BatchRequest {
-    records: Vec<SealedProjection>,
-}
-
-#[derive(Serialize)]
-struct StoreResponse {
-    stored: bool,
-    key: String,
-}
-
-#[derive(Serialize)]
-struct ForgetResponse {
-    deleted: bool,
-}
-
-#[derive(Serialize)]
-struct ValidateResponse {
-    headcount: usize,
-    valid: usize,
-    warnings: usize,
-    blocking: usize,
-    ok: bool,
-}
-
-#[derive(Serialize)]
-struct AggregateResponse {
-    headcount: usize,
-    gross_fils: u64,
-    deductions_fils: u64,
-    net_fils: u64,
-    bank_fee_fils: u64,
-    employer_cost_fils: u64,
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-fn record_key(code: &str) -> String {
-    // Opaque key so the map listing never reveals employee codes.
-    hex::encode(code.as_bytes())
-}
-
-fn parse<T: for<'de> Deserialize<'de>>(payload: &[u8]) -> Result<T, String> {
-    serde_json::from_slice(payload).map_err(|_| "invalid request payload".to_string())
-}
-
-fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
-    serde_json::to_vec(value).map_err(|_| "failed to encode response".to_string())
-}
-
-// ---------------------------------------------------------------------------
-// Exported contract
-// ---------------------------------------------------------------------------
-
-struct PayrollBatch;
-
-impl Guest for PayrollBatch {
-    fn store_record(input: GenericInput) -> Result<Vec<u8>, String> {
-        if input.func != "store_record" {
-            return Err("unexpected function".into());
-        }
-        let tid = authorize(SCOPE_STORE)?;
-        let req: StoreRequest = parse(&input.payload)?;
-
-        if req.employee.code.is_empty() || req.employee.sealed.is_empty() {
-            return Err("employee code and sealed record are required".into());
-        }
-        // Only sealed bytes are persisted; the enclave must never send plaintext.
-        if !req.employee.sealed.starts_with("sealed:v1:") {
-            return Err("record must be sealed before storage".into());
-        }
-
-        let map = map_name(&tid, MAP_TAIL);
-        let key = record_key(&req.employee.code);
-        kv_store::put(&map, &key, req.employee.sealed.as_bytes());
-        log_event("store_record", 1);
-
-        encode(&StoreResponse { stored: true, key })
+    #[derive(Deserialize)]
+    pub struct BankEmployee {
+        pub code: String,
+        /// Opaque sealed blob produced by the enclave/vault (never plaintext here).
+        pub sealed: String,
     }
 
-    fn forget_record(input: GenericInput) -> Result<Vec<u8>, String> {
-        if input.func != "forget_record" {
-            return Err("unexpected function".into());
-        }
-        let tid = authorize(SCOPE_FORGET)?;
-        let req: ForgetRequest = parse(&input.payload)?;
-        if req.code.is_empty() {
-            return Err("employee code is required".into());
-        }
-
-        let map = map_name(&tid, MAP_TAIL);
-        let key = record_key(&req.code);
-        let deleted = kv_store::delete(&map, &key);
-        log_event("forget_record", 1);
-
-        encode(&ForgetResponse { deleted })
+    #[derive(Deserialize)]
+    pub struct StoreRequest {
+        pub employee: BankEmployee,
     }
 
-    fn validate_batch(input: GenericInput) -> Result<Vec<u8>, String> {
-        if input.func != "validate_batch" {
-            return Err("unexpected function".into());
-        }
-        let _tid = authorize(SCOPE_VALIDATE)?;
-        let req: BatchRequest = parse(&input.payload)?;
+    #[derive(Deserialize)]
+    pub struct ForgetRequest {
+        pub code: String,
+    }
 
+    #[derive(Deserialize)]
+    pub struct SealedProjection {
+        pub code: String,
+        pub basic_fils: u64,
+        pub housing_fils: u64,
+        pub allowances_fils: u64,
+        pub deductions_fils: u64,
+        #[serde(default)]
+        pub visa_expiring: bool,
+        #[serde(default)]
+        pub visa_expired: bool,
+        #[serde(default = "default_true")]
+        pub iban_valid: bool,
+    }
+
+    fn default_true() -> bool {
+        true
+    }
+
+    #[derive(Deserialize)]
+    pub struct BatchRequest {
+        pub records: Vec<SealedProjection>,
+    }
+
+    #[derive(Serialize)]
+    pub struct StoreResponse {
+        pub stored: bool,
+        pub key: String,
+    }
+
+    #[derive(Serialize)]
+    pub struct ForgetResponse {
+        pub deleted: bool,
+    }
+
+    #[derive(Serialize)]
+    pub struct ValidateResponse {
+        pub headcount: usize,
+        pub valid: usize,
+        pub warnings: usize,
+        pub blocking: usize,
+        pub ok: bool,
+    }
+
+    #[derive(Serialize)]
+    pub struct AggregateResponse {
+        pub headcount: usize,
+        pub gross_fils: u64,
+        pub deductions_fils: u64,
+        pub net_fils: u64,
+        pub bank_fee_fils: u64,
+        pub employer_cost_fils: u64,
+    }
+
+    pub fn record_key(code: &str) -> String {
+        hex::encode(code.as_bytes())
+    }
+
+    pub fn evaluate_validate(req: &BatchRequest) -> ValidateResponse {
         let mut warnings = 0usize;
         let mut blocking = 0usize;
 
@@ -238,28 +101,20 @@ impl Guest for PayrollBatch {
             } else if !is_blocking && gross > 0 && record.deductions_fils * 4 > gross {
                 warnings += 1;
             }
-            // `code` is intentionally never logged or returned individually.
             let _ = &record.code;
         }
 
-        log_event("validate_batch", req.records.len());
         let headcount = req.records.len();
-        encode(&ValidateResponse {
+        ValidateResponse {
             headcount,
             valid: headcount.saturating_sub(blocking),
             warnings,
             blocking,
             ok: blocking == 0,
-        })
+        }
     }
 
-    fn aggregate_batch(input: GenericInput) -> Result<Vec<u8>, String> {
-        if input.func != "aggregate_batch" {
-            return Err("unexpected function".into());
-        }
-        let _tid = authorize(SCOPE_AGGREGATE)?;
-        let req: BatchRequest = parse(&input.payload)?;
-
+    pub fn evaluate_aggregate(req: &BatchRequest) -> AggregateResponse {
         let headcount = req.records.len();
         let mut gross_fils: u64 = 0;
         let mut deductions_fils: u64 = 0;
@@ -272,16 +127,129 @@ impl Guest for PayrollBatch {
         let net_fils = gross_fils.saturating_sub(deductions_fils);
         let bank_fee_fils = (headcount as u64) * 200; // AED 2.00 per transfer, in fils
 
-        log_event("aggregate_batch", headcount);
-        encode(&AggregateResponse {
+        AggregateResponse {
             headcount,
             gross_fils,
             deductions_fils,
             net_fils,
             bank_fee_fils,
             employer_cost_fils: gross_fils + bank_fee_fils,
-        })
+        }
     }
 }
 
-export!(PayrollBatch);
+#[cfg(target_arch = "wasm32")]
+mod guest {
+    use alloc::format;
+    use alloc::string::{String, ToString};
+    use alloc::vec::Vec;
+    use serde::{Deserialize, Serialize};
+
+    use super::logic::{
+        self, BatchRequest, ForgetRequest, ForgetResponse, StoreRequest, StoreResponse,
+    };
+
+    wit_bindgen::generate!({
+        world: "payroll-batch",
+        path: "wit",
+        generate_all,
+    });
+
+    use exports::mizan::payroll_batch::contracts::{GenericInput, Guest};
+    use host::interfaces::{kv_store, logging};
+    use host::tenant::tenant_context;
+
+    const MAP_TAIL: &str = "employees";
+
+    fn map_name() -> String {
+        format!("z:{}:{}", hex::encode(tenant_context::tenant_did()), MAP_TAIL)
+    }
+
+    fn authorize(func_name: &str) -> Result<(), String> {
+        if tenant_context::calling_user_did().is_none() {
+            return Err("unauthenticated caller".into());
+        }
+        if tenant_context::is_delegated() {
+            let allowed = tenant_context::delegated_functions();
+            if !allowed.iter().any(|f| f == "*" || f == func_name) {
+                return Err(format!("function {} is not delegated", func_name));
+            }
+        }
+        Ok(())
+    }
+
+    fn input_bytes(req: &GenericInput) -> Result<&[u8], String> {
+        req.input
+            .as_deref()
+            .ok_or_else(|| "missing input".to_string())
+    }
+
+    fn parse<T: for<'de> Deserialize<'de>>(payload: &[u8]) -> Result<T, String> {
+        serde_json::from_slice(payload).map_err(|_| "invalid request payload".to_string())
+    }
+
+    fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
+        serde_json::to_vec(value).map_err(|_| "failed to encode response".to_string())
+    }
+
+    struct PayrollBatch;
+
+    impl Guest for PayrollBatch {
+        fn store_record(req: GenericInput) -> Result<Vec<u8>, String> {
+            authorize("store-record")?;
+            let parsed: StoreRequest = parse(input_bytes(&req)?)?;
+            if parsed.employee.code.is_empty() || parsed.employee.sealed.is_empty() {
+                return Err("employee code and sealed record are required".into());
+            }
+            if !parsed.employee.sealed.starts_with("sealed:v1:") {
+                return Err("record must be sealed before storage".into());
+            }
+
+            let map = map_name();
+            let key = logic::record_key(&parsed.employee.code);
+            kv_store::put(&map, key.as_bytes(), parsed.employee.sealed.as_bytes())?;
+            let _ = logging::info("mizan.payroll_batch store_record count=1");
+
+            encode(&StoreResponse { stored: true, key })
+        }
+
+        fn forget_record(req: GenericInput) -> Result<Vec<u8>, String> {
+            authorize("forget-record")?;
+            let parsed: ForgetRequest = parse(input_bytes(&req)?)?;
+            if parsed.code.is_empty() {
+                return Err("employee code is required".into());
+            }
+
+            let map = map_name();
+            let key = logic::record_key(&parsed.code);
+            let deleted = kv_store::delete(&map, key.as_bytes())?;
+            let _ = logging::info("mizan.payroll_batch forget_record count=1");
+
+            encode(&ForgetResponse { deleted })
+        }
+
+        fn validate_batch(req: GenericInput) -> Result<Vec<u8>, String> {
+            authorize("validate-batch")?;
+            let parsed: BatchRequest = parse(input_bytes(&req)?)?;
+            let res = logic::evaluate_validate(&parsed);
+            let _ = logging::info(&format!(
+                "mizan.payroll_batch validate_batch count={}",
+                res.headcount
+            ));
+            encode(&res)
+        }
+
+        fn aggregate_batch(req: GenericInput) -> Result<Vec<u8>, String> {
+            authorize("aggregate-batch")?;
+            let parsed: BatchRequest = parse(input_bytes(&req)?)?;
+            let res = logic::evaluate_aggregate(&parsed);
+            let _ = logging::info(&format!(
+                "mizan.payroll_batch aggregate_batch count={}",
+                res.headcount
+            ));
+            encode(&res)
+        }
+    }
+
+    export!(PayrollBatch);
+}

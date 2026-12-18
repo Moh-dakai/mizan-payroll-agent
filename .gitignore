@@ -43,4 +43,5 @@ next-env.d.ts
 
 # Mizan local encrypted store and vault key
 /data
+contracts/**/target/
 .vercel

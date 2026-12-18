@@ -164,8 +164,8 @@ export async function seedDb(): Promise<Db> {
   const now = new Date();
   const db: Db = {
     org: ORG,
-    orgDid: didFor("org", "nakhla-foods-demo"),
-    agentDid: didFor("agent", "mizan-agent"),
+    orgDid: process.env.T3N_ORG_DID || didFor("org", "nakhla-foods-demo"),
+    agentDid: process.env.T3N_AGENT_DID || didFor("agent", "mizan-agent"),
     employees: [],
     payrollRuns: [],
     offCycle: [],
@@ -223,11 +223,16 @@ export async function seedDb(): Promise<Db> {
 
   for (let i = 0; i < SPECS.length; i += 1) {
     const at = new Date(now.getTime() - (420 + i * 55) * 86_400_000);
-    await createEmployee(db, buildInput(SPECS[i], i), at);
+    await createEmployee(db, buildInput(SPECS[i], i), at, { skipLiveT3: true });
   }
 
   for (const offset of [-2, -1]) {
-    const computed = await computePayroll(db, { monthOffset: offset }, dateInMonth(offset, 24));
+    const computed = await computePayroll(
+      db,
+      { monthOffset: offset },
+      dateInMonth(offset, 24),
+      { skipLiveT3: true },
+    );
     if (computed.ok && computed.run) {
       await approvePayroll(db, computed.run.id, dateInMonth(offset, 25));
       await sendPayslips(db, computed.run.id, dateInMonth(offset, 26));

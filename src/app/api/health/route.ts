@@ -6,10 +6,14 @@ export async function GET() {
   await connection();
   try {
     const db = await loadDb();
+    const modeInfo = getT3Mode();
     return Response.json({
       status: "ok",
       app: "mizan",
-      mode: getT3Mode().mode,
+      mode: modeInfo.mode,
+      t3Env: modeInfo.env,
+      contract: modeInfo.contractName ?? "tee:payroll_batch@0.1.0",
+      map: modeInfo.mapName ?? "z:nakhla-foods-demo:employees",
       seal: "aes-256-gcm",
       employees: db.employees.length,
       auditEvents: db.audit.length,

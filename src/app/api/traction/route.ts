@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { ALLOWLISTED_HOSTS } from "@/lib/config";
 import { loadDb } from "@/lib/store";
-import { getT3Mode } from "@/lib/t3-live";
+import { getT3Mode, t3GetLiveUsage } from "@/lib/t3-live";
 
 export async function GET() {
   await connection();
@@ -13,15 +13,30 @@ export async function GET() {
     const totalNetPaidFils = paidRuns.reduce((sum, r) => sum + r.totals.netFils, 0);
     const last = db.audit[db.audit.length - 1];
 
+    let t3Live = null;
+    if (modeInfo.mode === "live") {
+      try {
+        t3Live = await t3GetLiveUsage();
+      } catch {
+        t3Live = null;
+      }
+    }
+
+    const orgDid = t3Live?.orgDid || modeInfo.orgDid || db.orgDid;
+    const agentDid = t3Live?.agentDid || modeInfo.agentDid || db.agentDid;
+    const didSet = new Set<string>([
+      orgDid,
+      agentDid,
+      ...(t3Live?.tenantDid ? [t3Live.tenantDid] : []),
+      ...db.employees.map((e) => e.did),
+    ]);
+
     return Response.json({
       orgName: db.org.name,
       mode: modeInfo.mode,
-      demoData: true,
-      dids: [
-        db.orgDid,
-        db.agentDid,
-        ...db.employees.map((e) => e.did),
-      ],
+      t3Env: modeInfo.env,
+      demoData: modeInfo.mode !== "live",
+      dids: Array.from(didSet),
       orgs: 1,
       employees: db.employees.length,
       payrollRunsPaid: paidRuns.length,
@@ -34,8 +49,11 @@ export async function GET() {
       hosts: ALLOWLISTED_HOSTS.map((h) => h.host),
       contracts: 2,
       lastActivityAt: last?.ts ?? new Date().toISOString(),
+      t3Live,
       disclaimer:
-        "Demo workspace — synthetic data, sandbox hosts, simulated credits; live T3 mode not connected.",
+        modeInfo.mode === "live"
+          ? `Live Terminal 3 (${modeInfo.env}) TEE contract (${modeInfo.contractName}) with real metered T3N credits; bank/WPS outbound payouts remain sandboxed (no real money moves).`
+          : "Demo workspace — synthetic data, sandbox hosts, simulated credits; live T3 mode not connected.",
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unknown error";

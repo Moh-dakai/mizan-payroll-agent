@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["@terminal3/t3n-sdk"],
+  outputFileTracingIncludes: {
+    "/api/**": ["./node_modules/@terminal3/t3n-sdk/dist/wasm/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {

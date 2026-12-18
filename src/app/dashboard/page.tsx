@@ -5,10 +5,25 @@ import Link from "next/link";
 import { aed, shortDateTime } from "@/lib/format";
 import { Icon } from "@/components/ui";
 
+interface T3LiveSnapshot {
+  tenantDid: string;
+  orgDid: string;
+  agentDid: string;
+  contractName: string;
+  mapName: string;
+  balanceBaseUnits: string;
+  balanceFormatted: string;
+  consumedBaseUnits: string;
+  consumedFormatted: string;
+  ledgerVersion: number;
+  creditExhausted: boolean;
+}
+
 interface Traction {
   orgName: string;
   mode: "mock" | "live";
-  demoData: true;
+  t3Env?: string;
+  demoData: boolean;
   dids: string[];
   orgs: number;
   employees: number;
@@ -22,6 +37,7 @@ interface Traction {
   hosts: string[];
   contracts: number;
   lastActivityAt: string;
+  t3Live?: T3LiveSnapshot | null;
   disclaimer: string;
 }
 
@@ -87,7 +103,9 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="chip chip-gold">Public traction · demo numbers</span>
+          <span className="chip chip-gold">
+            {data?.mode === "live" ? `Public traction · Live T3 ${data.t3Env ?? "testnet"}` : "Public traction · demo numbers"}
+          </span>
           <Link href="/" className="btn-ghost !py-2 !text-[0.72rem]">
             <Icon name="arrowRight" className="h-3.5 w-3.5" />
             Open workspace
@@ -154,8 +172,12 @@ export default function DashboardPage() {
             <Stat label="Off-cycle payments" value={data ? data.payments : "—"} />
             <Stat
               label="Credits consumed"
-              value={data ? data.creditsUsed : "—"}
-              hint="Simulated credits in mock mode"
+              value={data?.t3Live ? `${data.t3Live.consumedFormatted} T3N` : data ? data.creditsUsed : "—"}
+              hint={
+                data?.t3Live
+                  ? `${data.t3Live.balanceFormatted} T3N remaining · ledger v${data.t3Live.ledgerVersion}`
+                  : "Simulated credits in mock mode"
+              }
             />
             <Stat label="Audit events" value={data ? data.auditEvents : "—"} />
             <Stat
@@ -169,7 +191,7 @@ export default function DashboardPage() {
             <Stat
               label="Status"
               value={data ? "Operational" : "…"}
-              hint="Mock enclave online"
+              hint={data?.mode === "live" ? `Live T3 ${data.t3Env ?? "testnet"} TEE` : "Mock enclave online"}
             />
           </div>
           {data ? (
@@ -230,11 +252,11 @@ export default function DashboardPage() {
             <h2 className="display text-2xl">What makes the demo credible</h2>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {[
-                "Org DID + agent DID + 8 employee DIDs",
+                "Org DID + agent DID + employee DIDs",
                 "Scoped, revocable member delegation",
                 "Allowlisted outbound hosts",
-                "Private KV map z:nakhla-foods-demo:employees",
-                "AES-256-GCM sealed records at rest",
+                data?.t3Live ? `Private KV map ${data.t3Live.mapName}` : "Private KV map z:nakhla-foods-demo:employees",
+                data?.t3Live ? `Live TEE contract ${data.t3Live.contractName}` : "AES-256-GCM sealed records at rest",
                 "Placeholder-only AI context",
                 "Append-only audit trail with credits",
                 "Founder approval before every payout",
@@ -247,16 +269,16 @@ export default function DashboardPage() {
             </ul>
           </div>
           <div className="rounded-2xl bg-emerald-deep p-5 text-cream">
-            <p className="eyebrow !text-gold-soft">Honest labelling</p>
-            <h2 className="display mt-1 text-2xl">Demo workspace</h2>
+            <p className="eyebrow !text-gold-soft">{data?.mode === "live" ? "Live T3 status" : "Honest labelling"}</p>
+            <h2 className="display mt-1 text-2xl">{data?.mode === "live" ? "Live T3 workspace" : "Demo workspace"}</h2>
             <p className="mt-3 text-[0.78rem] leading-relaxed text-cream/80">
               {data?.disclaimer ??
                 "Demo workspace — synthetic data, sandbox hosts, simulated credits; live T3 mode not connected."}
             </p>
             <p className="mt-3 text-[0.72rem] leading-relaxed text-cream/65">
-              Offline mode is a mock enclave simulation: sealed records live in local JSON and
-              credits are simulated. The live T3 adapter is a reference skeleton that needs a T3
-              account, API key and credits, compiled Rust/WASM contracts and allowlisted partners.
+              {data?.t3Live
+                ? `Connected to ${data.t3Live.contractName} on Terminal 3 ${data.t3Env ?? "testnet"} (tenant ${data.t3Live.tenantDid}). Contract calls and KV writes meter real T3N credits; bank/WPS transfers remain sandboxed.`
+                : "Offline mode is a mock enclave simulation: sealed records live in local JSON and credits are simulated."}
             </p>
             <Link href="/" className="btn-gold mt-4">
               Explore the agent

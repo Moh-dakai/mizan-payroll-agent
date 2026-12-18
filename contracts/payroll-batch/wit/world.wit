@@ -1,40 +1,25 @@
-/// Illustrative WIT world for the Mizan payroll batch TEE contract.
-///
-/// IMPORTANT: this mirrors the shape used in the Terminal 3 docs walkthrough and
-/// `github.com/Terminal-3/agent-vault-starter`. Copy the exact vendored host WIT
-/// packages from the starter before building; the package names/signatures here
-/// are a skeleton, not a guaranteed match.
-///
-/// Outbound bank / WPS / notification calls are deliberately NOT imported here.
-/// Adding them requires the starter's outbound HTTP + host-allowlist interface,
-/// with placeholders (e.g. `{{EMP-001.iban}}`) in the payload so the enclave can
-/// resolve sealed values at call time.
-
+/// Mizan payroll batch TEE contract world, aligned with Terminal-3/agent-vault-starter
+/// host packages (`host:tenant@2.0.0`, `host:interfaces@2.4.0`).
 package mizan:payroll-batch@0.1.0;
 
 interface contracts {
-  /// Generic envelope used by every exported operation.
-  ///
-  /// `func` lets the dispatcher route store/aggregate/validate requests without
-  /// exposing per-operation payload fields to the host log. `payload` is opaque
-  /// bytes (UTF-8 JSON for this skeleton); sealed records must already be
-  /// encrypted before they reach `store-record`.
   record generic-input {
-    func: string,
-    payload: list<u8>,
+    input:        option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context:      option<list<u8>>,
   }
 
   /// Persist a sealed employee record in the private KV map under `z:<tid>:employees`.
-  store-record: func(input: generic-input) -> result<list<u8>, string>;
+  store-record: func(req: generic-input) -> result<list<u8>, string>;
 
   /// Delete a sealed employee record by its hashed key.
-  forget-record: func(input: generic-input) -> result<list<u8>, string>;
-
-  /// Compute aggregate totals only (headcount, gross, deductions, net, fees).
-  aggregate-batch: func(input: generic-input) -> result<list<u8>, string>;
+  forget-record: func(req: generic-input) -> result<list<u8>, string>;
 
   /// Validate a batch and return counts / blocking flags only, never raw values.
-  validate-batch: func(input: generic-input) -> result<list<u8>, string>;
+  validate-batch: func(req: generic-input) -> result<list<u8>, string>;
+
+  /// Compute aggregate totals only (headcount, gross, deductions, net, fees).
+  aggregate-batch: func(req: generic-input) -> result<list<u8>, string>;
 }
 
 world payroll-batch {
