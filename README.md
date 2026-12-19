@@ -1,16 +1,32 @@
 # Mizan (ميزان) — Confidential SME payroll & HR agent on T3
 
-> **Demo honesty:** the default offline mode is a **mock enclave simulation** with **synthetic
-> demo data** and **simulated credits**. Live T3 mode is a **reference integration skeleton** that
-> requires a T3 account, API key and credits, compiled Rust/WASM contracts and allowlisted
-> bank/payroll partners — none of which were available in this build environment, so the live path
-> has **not** been exercised. No real money moves.
+> **Demo honesty (updated 2026-12-19):** the workspace org is a **fictional Dubai SME** (Nakhla
+> Foods, 8 synthetic employees) and bank/WPS payouts stay **sandboxed** — no real money moves.
+> The deployed app runs in **live T3 testnet mode**: employee records are sealed and written to a
+> real tenant private KV map, and payroll validate/aggregate calls execute against a registered
+> `payroll_batch@0.1.0` TEE contract with **metered T3N credits** (verified live: 1,850.79 T3N
+> credits consumed, ledger v13). Local default mode remains an offline mock enclave with simulated
+> credits. In-app credit counters are audit-weighted demo values; the durable live signal is the
+> T3N ledger shown on `/dashboard`. On Vercel the JSON store lives in `/tmp` and is ephemeral, so
+> in-app counters can reset between cold starts.
 
 ## Live Deployment
 
 - **Live App (Vercel):** https://mizan-payroll-agent.vercel.app
 - **Public Traction Dashboard:** https://mizan-payroll-agent.vercel.app/dashboard
 - **Public APIs:** https://mizan-payroll-agent.vercel.app/api/traction · https://mizan-payroll-agent.vercel.app/api/health
+- **Live T3 mode:** `testnet` · tenant `did:t3n:e16800263855598ab91850faaa55f88111d64783` ·
+  contract `z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0` ·
+  private map `z:e16800263855598ab91850faaa55f88111d64783:employees`
+- **T3N metering (2026-12-19):** 1,850.791369 testnet credits consumed, 18,149.208631 remaining,
+  ledger v13. Live validate/aggregate calls verified via the agent chat audit trail.
+- **Caveats:** synthetic demo org, sandboxed bank/WPS payouts, testnet only, and ephemeral
+  `/tmp` state on Vercel (see [Submission pack](#submission-pack-terminal-3-agent-challenge)).
+
+## Submission pack (Terminal 3 Agent Challenge)
+
+See [`submission/`](submission/README.md) for the submission summary, live evidence log,
+captured traction snapshot and X post drafts.
 
 Mizan is a payroll and HR agent for **Nakhla Foods Trading LLC**, a fictional Dubai SME with 8
 employees. The founder talks to an AI agent that validates, computes and executes payroll without
@@ -88,23 +104,27 @@ aggregates, the enclave resolves values, and the founder keeps approval authorit
 
 ## What works offline vs live T3 mode
 
-| Capability | Offline mock mode (default) | Live T3 mode |
+| Capability | Offline mock mode (default) | Live T3 mode (deployed) |
 | --- | --- | --- |
-| Payroll validate/compute/approve | Yes — mock enclave logic in `src/lib/enclave.ts` | Reference skeleton only (`src/lib/t3-live.ts`) |
-| Sealing | Real AES-256-GCM per-record sealing in `data/mizan.json` | Would store sealed records in the tenant private KV map |
-| Credits | **Simulated** counts per action | Metered by T3n per call |
-| DIDs | Mock `did:t3n:z` + SHA-256 prefix | Real DIDs from authenticated T3n session |
-| Delegation | Real state machine (revoke blocks execution) in local DB | Scoped member delegations on T3n |
-| Bank/WPS/notify | Fake refs, sandbox host names, no network calls | Allowlisted real/sandbox partner hosts |
-| Contracts | Metadata + Rust/WIT reference in `contracts/` (not compiled) | Rust → wasm32-wasip2, registered/published via SDK |
+| Payroll validate/compute | Yes — mock enclave logic in `src/lib/enclave.ts` | **Wired**: `t3ValidateBatch` / `t3AggregateBatch` execute in the registered `payroll_batch@0.1.0` TEE contract and return aggregate totals only |
+| Founder approval / execute | Local state machine + sandbox bank/WPS | Same local gate; payouts still go to sandbox hosts (no real money) |
+| Sealing | Real AES-256-GCM per-record sealing in `data/mizan.json` | Sealed blobs written to the tenant private KV map via `store-record` |
+| Credits | **Simulated** audit weights per action | Metered by T3n per contract call (T3N ledger shown on `/dashboard`) |
+| DIDs | Mock `did:t3n:z` + SHA-256 prefix | Real authenticated T3n DIDs (org, agent, tenant + per-employee DIDs) |
+| Delegation | Real state machine (revoke blocks execution) in local DB | Still the local state machine; on-chain scoped member delegations not wired |
+| Bank/WPS/notify | Fake refs, sandbox host names, no network calls | Allowlisted sandbox hosts; no real payouts |
+| Contracts | Reference source in `contracts/` | `payroll_batch@0.1.0` (wasm32-wasip2) registered and called on T3 testnet |
 | LLM | Deterministic router; optional OpenAI-compatible call not exercised | Same, plus live context |
-| Traction dashboard | Works with simulated credits | Would show metered credits |
+| Traction dashboard | Works with simulated credits | Shows live T3N ledger usage + demo-org counters |
+| Persistence | Local `data/mizan.json` | Vercel `/tmp` — ephemeral per instance; counters can reset |
 
-`getT3Mode()` only reports `live` when `T3_MODE=live` and both `T3N_API_KEY` and `T3N_ORG_DID` are
-present; the live adapter is not wired into request flows. `ensureLiveSession()` in
-`src/lib/t3-live.ts` is an unverified reference that throws a clear error listing missing env and
-artifacts if called without them. See `contracts/README.md` for the real Rust/WIT workflow and the
-skeleton's caveats.
+`getT3Mode()` reports `live` only when `T3_MODE=live` and a signer key (`T3N_API_KEY` or
+`T3N_SESSION_PRIVATE_KEY`) is present; without them the app falls back to the mock enclave. In
+live mode `src/lib/enclave.ts` calls `t3StoreEmployeeRecord` (onboard), `t3ValidateBatch` and
+`t3AggregateBatch` (payroll compute) through the authenticated T3n session, while `approvePayroll`
+and `createOffCycle` keep the local founder gate and route payouts to sandbox hosts. `t3GetLiveUsage()`
+reads the tenant token ledger for the dashboard. Seeding uses `skipLiveT3: true` so demo seeding
+never burns credits. See `contracts/README.md` for the Rust/WIT build and registration workflow.
 
 ## Quick start
 
@@ -208,14 +228,17 @@ context and no raw private values.
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `MIZAN_VAULT_KEY` | generated `data/vault.key` | Base64 32-byte AES-256-GCM key |
-| `T3_MODE` | `mock` | `live` only switches mode label when key + org DID are also present; live flows are not wired |
-| `T3N_API_KEY` | — | Placeholder for live T3 account key (unused offline) |
-| `T3N_ORG_DID` | — | Live organisation DID |
-| `T3N_TENANT_DID` | — | Live tenant ID (needed by `ensureLiveSession` skeleton) |
+| `T3_MODE` | `mock` | Set `live` (with a signer key) to route validate/aggregate through the T3 testnet contract |
+| `T3N_ENV` | `testnet` | `testnet` (default), `sandbox` or `production` |
+| `T3N_API_KEY` | — | Live T3 signer/API key (server-side only; never commit) |
+| `T3N_SESSION_PRIVATE_KEY` | falls back to `T3N_API_KEY` | Optional explicit signer key |
+| `T3N_ORG_DID` | — | Live organisation DID (falls back to the authenticated DID) |
+| `T3N_TENANT_DID` | — | Live tenant DID (used in contract and map names) |
 | `T3N_AGENT_DID` | — | Live agent DID |
-| `T3N_BASE_URL` | sandbox | Optional live node base URL |
-| `T3N_SESSION_PRIVATE_KEY` | falls back to `T3N_API_KEY` | Live signer key for the reference skeleton |
-| `MIZAN_VAULT_WASM` / `MIZAN_PAYROLL_WASM` | — | Compiled contract artifacts for live registration (not present) |
+| `T3N_BASE_URL` | node default | Optional T3n node base URL |
+| `T3N_INITIAL_GRANT_BASE_UNITS` | `20000000000` | Used to derive consumed credits for the dashboard |
+| `MIZAN_DATA_DIR` | `/tmp/mizan-data` on Vercel, else `./data` | Writable state directory; use a persistent volume for real data |
+| `MIZAN_VAULT_WASM` / `MIZAN_PAYROLL_WASM` | — | Optional contract artifact handles (registration is done via the T3n SDK) |
 | `LLM_API_KEY` | — | Enables optional LLM upgrade for unmatched chat |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible base URL |
 | `LLM_MODEL` | `gpt-4o-mini` | Model name |
@@ -224,7 +247,7 @@ context and no raw private values.
 
 ## Verification
 
-Performed on this machine (Node 24 / npm 11, Windows PowerShell, no Rust, no T3 key, no LLM key):
+Local mock-mode verification performed earlier on this machine (Node 24 / npm 11, Windows PowerShell, no Rust, no T3 key, no LLM key):
 
 - **`npm run lint`** — clean (0 errors, 0 warnings).
 - **`npm run build`** — passes; all API routes dynamic, `/` and `/dashboard` prerendered static
@@ -253,13 +276,44 @@ Performed on this machine (Node 24 / npm 11, Windows PowerShell, no Rust, no T3 
     37 audit events, 3 hosts, disclaimer present. `/` and `/dashboard` return 200.
   - After testing, the server process was stopped and `data/` removed so the next launch
     re-seeds a pristine demo.
-- **Not verified:** live T3 session and contract calls, Rust/WASM compilation
-  (`contracts/payroll-batch`), optional LLM path (no keys).
+- **Live T3 testnet verification (2026-12-19):** see the section below — authenticated live session,
+  contract-backed validate/aggregate calls and metered T3N credits were verified against the
+  production deployment.
+- **Not verified locally:** Rust/WASM compilation in this workspace (no Rust toolchain) and the
+  optional LLM path (no key). Live contract calls are verified in production; the exact binary
+  provenance of the registered contract is not reproducible from this repo.
+
+### Live T3 testnet verification (2026-12-19)
+
+Against https://mizan-payroll-agent.vercel.app (production, `T3_MODE=live`, `T3N_ENV=testnet`):
+
+- `GET /api/health` → `status:ok`, `mode:live`, `t3Env:testnet`, contract
+  `z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0`, 8 employees, 22 audit events.
+- `POST /api/agent/chat {"message":"Run this month's payroll"}` → pending `PR-2026-12`; the audit
+  trail shows `payroll.validate` and `payroll_batch.computeBatch` executed in the **live T3 TEE**
+  (host `z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0`), returning aggregate
+  totals only (gross AED 144,400.00, net AED 143,900.00, 8/8 validated, 1 visa warning). The run
+  payload contains placeholders only.
+- T3N ledger moved from 1,790.623904 consumed (v11) to **1,850.791369 consumed (v13)** after the
+  compute — +60.167465 testnet credits, the durable metered signal.
+- `POST /api/agent/approve {"runId":"PR-2026-12"}` → paid with sandbox refs `TX-…` and WPS ref
+  `WPS-889b6f` (no real money); audit adds `executeBatch`, `bank.transfer`, `wps.submit`.
+- `GET /api/traction` after the run → `mode:live`, 11 DIDs, 3/3 paid runs, 27 audit events,
+  in-app audit credits 122, net paid AED 431,700 (sandbox), T3N ledger v13.
+- `GET /dashboard` → 200; shows the live T3N consumed/balance figures and the demo-org counters.
+- **Ephemeral state:** on Vercel the JSON store lives in `/tmp`, so a cold start can re-seed and
+  reset in-app counters. Capture evidence promptly; the T3N ledger is durable, the JSON counters
+  are not. See `submission/evidence-log.md` for the captured snapshot.
 
 ## Traction playbook (Terminal 3 Agent Challenge)
 
 Scoring is 80% traction (credits consumed across unique DIDs + dashboard) and 20% visibility.
 In live mode the same flows should drive metered credits:
+
+**Current status (2026-12-19):** live testnet session, private KV writes and contract-backed
+validate/aggregate with metered T3N credits are working (1,850.79 T3N consumed, ledger v13).
+Still pending for traction: repeat payroll runs for real SME orgs (the workspace org is the
+fictional demo), a persistent store, and visibility posts tagging `@terminal3io`.
 
 | Action | Credits (mock / expected live) |
 | --- | --- |
@@ -295,19 +349,27 @@ Suggested 7-day plan:
 
 ## Risks & caveats
 
-- **Live T3 path is unverified.** No API key, credits or network access to a T3n node were
-  available; `ensureLiveSession()` is a documented skeleton and is not called by the app.
-- **Rust contracts are not compiled.** `contracts/` is an illustrative skeleton; the WIT world and
-  host function names must be replaced with vendored `agent-vault-starter` definitions. Some host
-  call signatures in `lib.rs` are assumptions.
+- **Live T3 path is testnet-only and demo-org.** Verified on 2026-12-19: authenticated session,
+  contract-backed validate/aggregate and metered T3N credits. Mainnet/production was not attempted,
+  and the workspace org is the fictional Nakhla Foods demo (synthetic employees/runs).
+- **Contract provenance.** The live `payroll_batch@0.1.0` contract is registered on testnet and its
+  calls are visible in the audit trail; this workspace has no Rust toolchain, so the exact WASM
+  binary cannot be rebuilt here. `contracts/` holds the Rust/WIT source and build steps.
+- **Bank/WPS payouts are sandboxed.** Founder approval and the audit trail are real app logic, but
+  no real bank/WPS call or money movement happens; `bank.transfer`/`wps.submit` refs are sandbox.
+- **Ephemeral Vercel state.** On Vercel the JSON store is `/tmp`; cold starts can re-seed and reset
+  counters, and multiple instances do not share state. Set `MIZAN_DATA_DIR` to a persistent volume
+  or move to a real DB before onboarding real users.
+- **Two credit numbers.** In-app audit credits (105 seeded / 122 after one live run) are fixed
+  weights per action; the durable figure is the T3N ledger (`/api/traction` → `t3Live`).
 - **Mock enclave ≠ hardware TEE.** Sealing at rest, placeholder-only AI context, audit logging,
   approval gating and delegation revocation are implemented locally; attestation and real enclave
   isolation are not.
 - **Simulated credits.** Credit counts are fixed per audit action locally; they are not network
   metered. The dashboard labels them as simulated in mock mode.
-- **Single-process JSON DB.** `data/mizan.json` is not safe for multi-instance deployment, has no
-  auth/roles, and should not hold real PII in production. The `data/` directory and vault key
-  must be protected.
+- **Single-process JSON DB.** `data/mizan.json` has no auth/roles, is not safe for multi-instance
+  deployment, and should not hold real PII in production. The vault key and data directory must be
+  protected, and `/tmp` state on Vercel is ephemeral (see above).
 - **Optional LLM untested.** The OpenAI-compatible call path exists but no key was available; the
   deterministic router is the tested path.
 - **Next.js 16 config.** `cacheComponents: true` rejects route-level `runtime`/`dynamic` exports;

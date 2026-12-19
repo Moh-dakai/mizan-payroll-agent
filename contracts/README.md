@@ -1,12 +1,13 @@
-# Mizan TEE contracts (reference only)
+# Mizan TEE contracts (`payroll_batch@0.1.0`)
 
-> **Honesty note:** this folder is a Rust/WIT **reference skeleton**. It was not compiled in the
-> Mizan build environment (no Rust toolchain, no `wasm32-wasip2` target, no `@terminal3/t3n-sdk`
-> API key or credits). It is written to be plausible and close to the Terminal 3 contract model,
-> but the vendored WIT world and exact host function names from
-> [`Terminal-3/agent-vault-starter`](https://github.com/Terminal-3/agent-vault-starter) must be
-> copied in before it will compile. The offline MVP runs a mock enclave implementation of the
-> same semantics in `src/lib/enclave.ts`.
+> **Live status (2026-12-19):** the deployed app calls a registered `payroll_batch@0.1.0` TEE
+> contract on **T3 testnet** (`store-record`, `validate-batch`, `aggregate-batch`), verified via
+> the agent audit trail and metered T3N credits (see the README live verification section). This
+> folder holds the Rust/WIT source for that contract (`payroll-batch/`). It was compiled outside
+> the original workspace (no Rust toolchain was available there), so the exact binary cannot be
+> rebuilt from this repo alone; follow the build steps below with the vendored
+> [`Terminal-3/agent-vault-starter`](https://github.com/Terminal-3/agent-vault-starter) WIT world.
+> Offline mock mode still runs the same semantics in `src/lib/enclave.ts`.
 
 ## How a real T3 TEE contract is built and published
 

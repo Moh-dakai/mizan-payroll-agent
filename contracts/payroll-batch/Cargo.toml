@@ -2,7 +2,7 @@
 name = "mizan-payroll-batch"
 version = "0.1.0"
 edition = "2021"
-description = "Reference skeleton: sealed payroll batch contract for Terminal 3 TEE (not compiled in this repo)"
+description = "Sealed payroll batch TEE contract for Terminal 3 (payroll_batch@0.1.0, wasm32-wasip2; live demo runs this contract on T3 testnet)"
 license = "MIT"
 
 [lib]

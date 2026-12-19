@@ -35,7 +35,9 @@ export async function GET() {
       orgName: db.org.name,
       mode: modeInfo.mode,
       t3Env: modeInfo.env,
-      demoData: modeInfo.mode !== "live",
+      // The workspace org is always the fictional Nakhla Foods demo, in mock and live mode.
+      demoData: true,
+      dataSource: "synthetic-demo-org",
       dids: Array.from(didSet),
       orgs: 1,
       employees: db.employees.length,
@@ -52,7 +54,7 @@ export async function GET() {
       t3Live,
       disclaimer:
         modeInfo.mode === "live"
-          ? `Live Terminal 3 (${modeInfo.env}) TEE contract (${modeInfo.contractName}) with real metered T3N credits; bank/WPS outbound payouts remain sandboxed (no real money moves).`
+          ? `Live Terminal 3 (${modeInfo.env}) TEE contract (${modeInfo.contractName}) with real metered T3N credits. Workspace data is the fictional Nakhla Foods demo org (synthetic employees and payroll runs); bank/WPS outbound payouts remain sandboxed and no real money moves. On Vercel the local JSON store is ephemeral, so in-app counters can reset between cold starts; the T3N ledger usage above is the durable live signal.`
           : "Demo workspace — synthetic data, sandbox hosts, simulated credits; live T3 mode not connected.",
     });
   } catch (error) {
