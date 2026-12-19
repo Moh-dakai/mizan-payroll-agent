@@ -1,0 +1,54 @@
+{
+    "capturedAt":  "2026-12-19T09:40:57Z",
+    "url":  "https://mizan-payroll-agent.vercel.app/api/traction",
+    "payload":  {
+                    "orgName":  "Nakhla Foods Trading LLC",
+                    "mode":  "live",
+                    "t3Env":  "testnet",
+                    "demoData":  true,
+                    "dataSource":  "synthetic-demo-org",
+                    "dids":  [
+                                 "did:t3n:96cb3ddf1125185e23248a29500a9a54441f89a0",
+                                 "did:t3n:dfafb1fb708d6090013d13b93047244d4ddc1e85",
+                                 "did:t3n:e16800263855598ab91850faaa55f88111d64783",
+                                 "did:t3n:zc80dbb0f5f1ad3b59fffe24d136ccdef5c2d028e",
+                                 "did:t3n:z74b0ab2e87f89fdc4293c2d77b7b6a63513bf466",
+                                 "did:t3n:z693516f2aa228ae7b5002fb36653bcbca40518ea",
+                                 "did:t3n:z275cbb177ff6570f8c5249eb2fc8c26b86e95ccc",
+                                 "did:t3n:z40cdcd6442f3083a59ecf0eae0b2672c54beae40",
+                                 "did:t3n:z4eb1304ad978461fb4dc67568abf25b31bdb5412",
+                                 "did:t3n:z3bc13e5306a706987aac98025b85630acc841163",
+                                 "did:t3n:z7d2d285083683e1fa8f9cafaa7246a2caf8cc049"
+                             ],
+                    "orgs":  1,
+                    "employees":  8,
+                    "payrollRunsPaid":  2,
+                    "payrollRunsTotal":  2,
+                    "payments":  1,
+                    "auditEvents":  22,
+                    "creditsUsed":  105,
+                    "totalNetPaidFils":  28780000,
+                    "activeScopes":  5,
+                    "hosts":  [
+                                  "bank-sandbox.mizan.example",
+                                  "wps-sandbox.mizan.example",
+                                  "notify-sandbox.mizan.example"
+                              ],
+                    "contracts":  2,
+                    "lastActivityAt":  "2026-11-12T10:00:00.000Z",
+                    "t3Live":  {
+                                   "tenantDid":  "did:t3n:e16800263855598ab91850faaa55f88111d64783",
+                                   "orgDid":  "did:t3n:96cb3ddf1125185e23248a29500a9a54441f89a0",
+                                   "agentDid":  "did:t3n:dfafb1fb708d6090013d13b93047244d4ddc1e85",
+                                   "contractName":  "z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0",
+                                   "mapName":  "z:e16800263855598ab91850faaa55f88111d64783:employees",
+                                   "balanceBaseUnits":  "18149208631",
+                                   "balanceFormatted":  "18149.208631",
+                                   "consumedBaseUnits":  "1850791369",
+                                   "consumedFormatted":  "1850.791369",
+                                   "ledgerVersion":  13,
+                                   "creditExhausted":  false
+                               },
+                    "disclaimer":  "Live Terminal 3 (testnet) TEE contract (z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0) with real metered T3N credits. Workspace data is the fictional Nakhla Foods demo org (synthetic employees and payroll runs); bank/WPS outbound payouts remain sandboxed and no real money moves. On Vercel the local JSON store is ephemeral, so in-app counters can reset between cold starts; the T3N ledger usage above is the durable live signal."
+                }
+}

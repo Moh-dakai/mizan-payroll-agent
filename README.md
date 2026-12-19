@@ -294,16 +294,22 @@ Against https://mizan-payroll-agent.vercel.app (production, `T3_MODE=live`, `T3N
   (host `z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0`), returning aggregate
   totals only (gross AED 144,400.00, net AED 143,900.00, 8/8 validated, 1 visa warning). The run
   payload contains placeholders only.
-- T3N ledger moved from 1,790.623904 consumed (v11) to **1,850.791369 consumed (v13)** after the
-  compute — +60.167465 testnet credits, the durable metered signal.
+- T3N ledger moved from 1,790.623904 consumed (v11) to **1,850.791369 consumed (v13)** across the
+  live run session (chat compute + approval execute) — +60.167465 testnet credits, the durable
+  metered signal.
 - `POST /api/agent/approve {"runId":"PR-2026-12"}` → paid with sandbox refs `TX-…` and WPS ref
   `WPS-889b6f` (no real money); audit adds `executeBatch`, `bank.transfer`, `wps.submit`.
 - `GET /api/traction` after the run → `mode:live`, 11 DIDs, 3/3 paid runs, 27 audit events,
   in-app audit credits 122, net paid AED 431,700 (sandbox), T3N ledger v13.
 - `GET /dashboard` → 200; shows the live T3N consumed/balance figures and the demo-org counters.
+- **Cold-start reset observed:** after the honesty-fix redeploy (2026-12-19 09:40Z), in-app
+  counters returned to seed values (2/2 paid, 22 audit events, 105 credits) while the T3N ledger
+  stayed at **1,850.791369 consumed / 18,149.208631 remaining (v13)**. `/api/traction` now returns
+  `demoData: true`, `dataSource: "synthetic-demo-org"` and the updated disclaimer. Snapshots:
+  `submission/traction-snapshot-2026-12-19.json`, `submission/health-snapshot-2026-12-19.json`.
 - **Ephemeral state:** on Vercel the JSON store lives in `/tmp`, so a cold start can re-seed and
-  reset in-app counters. Capture evidence promptly; the T3N ledger is durable, the JSON counters
-  are not. See `submission/evidence-log.md` for the captured snapshot.
+  reset in-app counters. The T3N ledger is durable, the JSON counters are not. See
+  `submission/evidence-log.md` for the captured timeline.
 
 ## Traction playbook (Terminal 3 Agent Challenge)
 

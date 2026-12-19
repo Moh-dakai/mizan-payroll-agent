@@ -1,0 +1,15 @@
+{
+    "capturedAt":  "2026-12-19T09:40:57Z",
+    "url":  "https://mizan-payroll-agent.vercel.app/api/health",
+    "payload":  {
+                    "status":  "ok",
+                    "app":  "mizan",
+                    "mode":  "live",
+                    "t3Env":  "testnet",
+                    "contract":  "z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0",
+                    "map":  "z:e16800263855598ab91850faaa55f88111d64783:employees",
+                    "seal":  "aes-256-gcm",
+                    "employees":  8,
+                    "auditEvents":  22
+                }
+}
