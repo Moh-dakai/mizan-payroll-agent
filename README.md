@@ -15,6 +15,14 @@
 - **Live App (Vercel):** https://mizan-payroll-agent.vercel.app
 - **Public Traction Dashboard:** https://mizan-payroll-agent.vercel.app/dashboard
 - **Public APIs:** https://mizan-payroll-agent.vercel.app/api/traction · https://mizan-payroll-agent.vercel.app/api/health
+- **T3 `testnet` Live TEE Proof (`ledger v15`):**
+  - **Tenant DID:** `did:t3n:e16800263855598ab91850faaa55f88111d64783`
+  - **Organisation DID:** `did:t3n:96cb3ddf1125185e23248a29500a9a54441f89a0`
+  - **Agent DID:** `did:t3n:dfafb1fb708d6090013d13b93047244d4ddc1e85`
+  - **Deployed `wasm32-wasip2` Contract:** `z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0` (`contract_id: 1317`)
+  - **Private KV Map:** `z:e16800263855598ab91850faaa55f88111d64783:employees`
+  - **Metered T3N Credits:** `1,910.958834 T3N` consumed (`18,089.041166 T3N` remaining)
+- **Submission Pack & Demo Recording:** [`submission/README.md`](submission/README.md) · [`submission/Mizan-Demo-Walkthrough.webm`](submission/Mizan-Demo-Walkthrough.webm) · [`submission/x-post.md`](submission/x-post.md)
 - **Live T3 mode:** `testnet` · tenant `did:t3n:e16800263855598ab91850faaa55f88111d64783` ·
   contract `z:e16800263855598ab91850faaa55f88111d64783:payroll_batch@0.1.0` ·
   private map `z:e16800263855598ab91850faaa55f88111d64783:employees`
